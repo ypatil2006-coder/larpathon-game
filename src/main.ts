@@ -1,52 +1,59 @@
 import './style.css';
-import { AudioManager } from './audio/manager.ts';
-import { createInputController } from './core/input.ts';
-import { createInitialState, startGame, stepGameState, toggleMute } from './core/state.ts';
 import { createHud } from './ui/hud.ts';
-import { createWorldScene } from './world/scene.ts';
+import { createWorldScene, type CameraPreset } from './world/scene.ts';
 
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const hudRoot = document.getElementById('hud-root') as HTMLElement;
 
-const world = createWorldScene(canvas);
-const input = createInputController(window);
-const audio = new AudioManager();
-
-let state = createInitialState();
+let seed = 7;
+const world = createWorldScene(canvas, seed);
 
 const hud = createHud(hudRoot, {
-  onStart: () => {
-    audio.unlock();
-    state = startGame(state);
-    hud.update(state);
+  onPreset: (preset: CameraPreset) => {
+    world.applyCameraPreset(preset);
   },
-  onToggleMute: () => {
-    audio.unlock();
-    state = toggleMute(state);
-    audio.setMuted(state.muted);
-    hud.update(state);
+  onNewSeed: () => {
+    seed += 1;
+    world.loadSeed(seed);
   },
 });
-hud.update(state);
+
+// Expose read-only QA handle for automated inspection.
+(window as unknown as { __WORLD_INSPECTOR__: unknown }).__WORLD_INSPECTOR__ = {
+  setPreset: (p: CameraPreset) => {
+    hud.setActivePreset(p);
+    world.applyCameraPreset(p);
+  },
+  setSeed: (s: number) => {
+    seed = s;
+    world.loadSeed(s);
+  },
+  getStats: () => world.getStats(),
+};
 
 window.addEventListener('resize', world.resize);
-canvas.addEventListener('webglcontextlost', (e) => {
-  e.preventDefault();
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyR') {
+    seed += 1;
+    world.loadSeed(seed);
+  }
 });
+canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
 
 let lastTime = performance.now();
-let ambientTime = 0;
+let elapsed = 0;
+let lastHudTick = 0;
 
 function frame(now: number): void {
-  const rawDt = (now - lastTime) / 1000;
+  const dt = Math.min(Math.max((now - lastTime) / 1000, 0), 0.05);
   lastTime = now;
-  const dt = Math.min(Math.max(rawDt, 0), 0.05);
-  ambientTime += dt;
+  elapsed += dt;
 
-  state = stepGameState(state, dt);
-  world.update(dt, input.read(), ambientTime);
-  hud.update(state);
-
+  world.update(dt, elapsed);
+  if (now - lastHudTick > 250) {
+    hud.updateStats(world.getStats());
+    lastHudTick = now;
+  }
   requestAnimationFrame(frame);
 }
 

@@ -1,7 +1,32 @@
 import * as THREE from 'three';
-import type { InputSnapshot } from '../core/input.ts';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { type Vec3 } from '../core/sphere.ts';
+import { buildWorldMeshes, type BuiltWorld } from './buildWorld.ts';
+import { GLOBE_RADIUS, SIZES } from './ratios.ts';
+import { generateWorldData, sampleSurfaceRadius } from './terrain.ts';
 
-export function createWorldScene(canvas: HTMLCanvasElement) {
+export type CameraPreset = 'overview' | 'biplane' | 'boat' | 'carpet' | 'village' | 'volcano' | 'lighthouse';
+
+export interface WorldStats {
+  seed: number;
+  radius: number;
+  landPct: number;
+  oceanPct: number;
+  pines: number;
+  palms: number;
+  rocks: number;
+  houses: number;
+  balloons: number;
+  planetoids: number;
+  drawCalls: number;
+  triangles: number;
+}
+
+function toV3(v: Vec3): THREE.Vector3 {
+  return new THREE.Vector3(v.x, v.y, v.z);
+}
+
+export function createWorldScene(canvas: HTMLCanvasElement, initialSeed = 7) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: true,
@@ -10,62 +35,94 @@ export function createWorldScene(canvas: HTMLCanvasElement) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.05;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#146a88');
-  scene.fog = new THREE.FogExp2('#1c7d9b', 0.032);
+  // Plain solid sky background — NO custom sky shader yet.
+  scene.background = new THREE.Color('#2794b8');
+  scene.fog = new THREE.Fog('#4fb5cc', 90, 290);
 
-  const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 120);
-  camera.position.set(0, 4.4, 9.2);
-  camera.lookAt(0, 0.4, 0);
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.2, 600);
+  const controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.minDistance = 4;
+  controls.maxDistance = 260;
 
-  // Clean 3-point sunlit lighting
-  const hemi = new THREE.HemisphereLight('#d6f6ff', '#2b5848', 1.15);
+  // Clean sunlit 3-point lighting (standard Three.js lights only)
+  const hemi = new THREE.HemisphereLight('#d9f5ff', '#3a664c', 1.1);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight('#fff4d4', 2.0);
-  sun.position.set(8, 12, 7);
+  const sun = new THREE.DirectionalLight('#fff5db', 2.0);
+  sun.position.set(110, 130, 85);
   scene.add(sun);
 
-  const rim = new THREE.DirectionalLight('#7be3ff', 0.65);
-  rim.position.set(-7, 4, -8);
-  scene.add(rim);
+  const fill = new THREE.DirectionalLight('#8dd9f2', 0.55);
+  fill.position.set(-90, -30, -100);
+  scene.add(fill);
 
-  // Placeholder tiny globe (to be replaced with authored terrain + Blender GLB props)
-  const globeGroup = new THREE.Group();
-  const ocean = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(3.0, 4),
-    new THREE.MeshStandardMaterial({
-      color: '#2095d8',
-      roughness: 0.32,
-      metalness: 0.05,
-      flatShading: true,
-    }),
-  );
-  globeGroup.add(ocean);
+  const worldPivot = new THREE.Group();
+  scene.add(worldPivot);
+  let built: BuiltWorld | null = null;
+  let activePreset: CameraPreset = 'overview';
 
-  const islandMat = new THREE.MeshStandardMaterial({
-    color: '#6ec45e',
-    roughness: 0.88,
-    metalness: 0,
-    flatShading: true,
-  });
-  const capPositions: Array<[number, number, number, number]> = [
-    [0, 2.7, 0.8, 1.05],
-    [2.1, 1.2, 1.4, 0.82],
-    [-2.0, 0.9, -1.6, 0.9],
-    [0.5, -2.5, 1.3, 0.85],
-    [-1.4, -1.8, 1.8, 0.72],
-  ];
-  for (const [x, y, z, r] of capPositions) {
-    const island = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), islandMat);
-    island.position.set(x, y, z);
-    island.scale.set(1.25, 0.65, 1.15);
-    island.lookAt(0, 0, 0);
-    globeGroup.add(island);
-  }
-  scene.add(globeGroup);
+  const applyCameraPreset = (preset: CameraPreset) => {
+    if (!built) return;
+    activePreset = preset;
+    const d = built.data;
+    sun.position.set(85, 135, 95);
+    camera.up.set(0, 1, 0);
+
+    if (preset === 'overview') {
+      const vDir = toV3(d.volcanoDir).normalize();
+      worldPivot.quaternion.setFromUnitVectors(vDir, new THREE.Vector3(0.32, 0.52, 0.79).normalize());
+      camera.position.set(0, 42, 138);
+      controls.target.set(0, 0, 0);
+      controls.update();
+      return;
+    }
+
+    const focusPoint = (dir: Vec3, alt: number, distBack: number, distUp: number) => {
+      const up = toV3(dir).normalize();
+      // Rotate the entire globe so the focused point stands straight up at the north pole (0, 1, 0).
+      // OrbitControls then drags & zooms smoothly around a perfectly level horizon!
+      worldPivot.quaternion.setFromUnitVectors(up, new THREE.Vector3(0, 1, 0));
+      const target = new THREE.Vector3(0, GLOBE_RADIUS + alt, 0);
+      camera.position.set(0, GLOBE_RADIUS + alt + distUp, distBack);
+      controls.target.copy(target);
+      controls.update();
+    };
+
+    if (preset === 'biplane') {
+      focusPoint(d.biplaneDir, SIZES.biplaneAltitude, 14, 4.5);
+    } else if (preset === 'boat') {
+      focusPoint(d.boatDir, SIZES.boatAltitude + 0.5, 11, 3.8);
+    } else if (preset === 'carpet') {
+      focusPoint(d.carpetDir, SIZES.carpetAltitude, 13, 4.0);
+    } else if (preset === 'village') {
+      const v = d.villages[0];
+      const r = sampleSurfaceRadius(v.center, d.noiseOffsets, d.seaLevelThreshold, d.volcanoDir);
+      focusPoint(v.center, r - GLOBE_RADIUS + 0.8, 16, 7.5);
+    } else if (preset === 'volcano') {
+      focusPoint(d.volcanoDir, SIZES.volcanoHeight * 0.75, 28, 12);
+    } else if (preset === 'lighthouse') {
+      const r = sampleSurfaceRadius(d.lighthouseDir, d.noiseOffsets, d.seaLevelThreshold, d.volcanoDir);
+      focusPoint(d.lighthouseDir, r - GLOBE_RADIUS + 2.0, 15, 5.5);
+    }
+  };
+
+  const loadSeed = (seed: number) => {
+    if (built) {
+      worldPivot.remove(built.root);
+      built.dispose();
+    }
+    const data = generateWorldData(seed);
+    built = buildWorldMeshes(data);
+    worldPivot.add(built.root);
+    applyCameraPreset(activePreset);
+  };
+
+  loadSeed(initialSeed);
 
   const resize = () => {
     const width = window.innerWidth;
@@ -76,18 +133,50 @@ export function createWorldScene(canvas: HTMLCanvasElement) {
   };
   resize();
 
+  const getStats = (): WorldStats => {
+    const d = built!.data;
+    const houses = d.villages.reduce((acc, v) => acc + v.houses.length, 0);
+    return {
+      seed: d.seed,
+      radius: GLOBE_RADIUS,
+      landPct: Math.round(d.landRatio * 100),
+      oceanPct: Math.round((1 - d.landRatio) * 100),
+      pines: d.pines.length,
+      palms: d.palms.length,
+      rocks: d.rocks.length,
+      houses,
+      balloons: d.balloons.length,
+      planetoids: d.planetoids.length,
+      drawCalls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+    };
+  };
+
   return {
-    scene,
-    camera,
-    renderer,
     resize,
-    update(dt: number, input: InputSnapshot, elapsed: number) {
-      globeGroup.rotation.y += (0.2 + input.turn * 1.4) * dt;
-      globeGroup.rotation.x += input.forward * 1.1 * dt;
-      globeGroup.position.y = Math.sin(elapsed * 1.4) * 0.09;
+    loadSeed,
+    applyCameraPreset,
+    getStats,
+    update(dt: number, elapsed: number) {
+      if (built) {
+        for (const blades of built.windmillBlades) {
+          blades.rotation.z += dt * 0.9;
+        }
+        built.lighthouseBeam.rotation.y += dt * 0.55;
+        for (const b of built.balloons) {
+          const bob = Math.sin(elapsed * 0.8 + b.phase) * 0.7;
+          b.group.position.copy(b.baseDir).multiplyScalar(b.baseRadius + bob);
+        }
+        for (const p of built.planetoids) {
+          p.mesh.rotation.y += dt * p.spinSpeed;
+        }
+      }
+      controls.update();
       renderer.render(scene, camera);
     },
     dispose() {
+      controls.dispose();
+      if (built) built.dispose();
       renderer.dispose();
     },
   };
