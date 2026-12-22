@@ -4,9 +4,21 @@ export default defineConfig({
   // Relative base so the same dist/ works on GitHub Pages, Cloudflare Pages, and itch.io.
   base: './',
   publicDir: 'public',
+  optimizeDeps: {
+    entries: ['index.html'],
+  },
   server: {
+    host: '127.0.0.1',
     port: 5173,
-    strictPort: false,
+    strictPort: true,
+    watch: {
+      ignored: ['**/skills/**', '**/artifacts/**', '**/assets-src/**'],
+    },
+  },
+  preview: {
+    host: '127.0.0.1',
+    port: 5173,
+    strictPort: true,
   },
   build: {
     target: 'es2022',

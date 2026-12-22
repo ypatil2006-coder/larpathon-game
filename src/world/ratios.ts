@@ -7,11 +7,11 @@ export const GLOBE_RADIUS = 60;
 
 export const RATIOS = {
   // Terrain elevation (relative to GLOBE_RADIUS)
-  hillMaxHeight: 0.08, // ~4.8 units rolling green hills
-  volcanoHeight: 0.16, // ~9.6 units dominant landmark mountain
-  volcanoRadiusAngle: 0.24, // angular footprint of volcano base (rad)
-  volcanoCraterAngle: 0.048, // flat crater rim opening (rad)
-  beachBandHeight: 0.014, // ~0.84 units sand strip hugging the shoreline
+  hillMaxHeight: 0.058, // gentler, broader rolling green hills
+  volcanoHeight: 0.125, // bold summit without breaking smooth silhouette
+  volcanoRadiusAngle: 0.22,
+  volcanoCraterAngle: 0.044,
+  beachBandHeight: 0.011, // crisp sandy shoreline lip
 
   // Companion distant moon
   moonRadius: 0.18, // ~10.8 units
@@ -25,13 +25,13 @@ export const RATIOS = {
   carpetLength: 0.027, // ~1.62 units
   carpetAltitude: 0.125, // ~7.5 units above ocean
 
-  // Vegetation
-  pineMinHeight: 0.026, // ~1.56 units
-  pineMaxHeight: 0.046, // ~2.76 units
-  palmMinHeight: 0.032, // ~1.92 units
-  palmMaxHeight: 0.045, // ~2.70 units
-  rockMinRadius: 0.008, // ~0.48 units
-  rockMaxRadius: 0.024, // ~1.44 units
+  // Vegetation (slender, natural dense conifers make the planet read huge & lush!)
+  pineMinHeight: 0.02, // ~1.2 units
+  pineMaxHeight: 0.036, // ~2.16 units
+  palmMinHeight: 0.022,
+  palmMaxHeight: 0.032,
+  rockMinRadius: 0.006,
+  rockMaxRadius: 0.017,
 
   // Landmarks
   houseSize: 0.018, // ~1.08 units base footprint
@@ -40,9 +40,9 @@ export const RATIOS = {
   observatoryRadius: 0.023, // ~1.38 units
   pyramidSize: 0.068, // ~4.08 units base
   courtyardSize: 0.066, // ~3.96 units
-  balloonRadius: 0.026, // ~1.56 units
-  balloonMinAlt: 0.13, // ~7.8 units above ocean
-  balloonMaxAlt: 0.21, // ~12.6 units above ocean
+  balloonRadius: 0.042, // ~2.52 units — bold, clearly readable from orbit & chase views
+  balloonMinAlt: 0.145, // ~8.7 units above ocean
+  balloonMaxAlt: 0.23, // ~13.8 units above ocean
 
   // Floating mini-planetoids / sky islets
   planetoidMinRadius: 0.011, // ~0.66 units
@@ -92,14 +92,14 @@ export const SIZES = {
 } as const;
 
 export const COUNTS = {
-  villages: 3,
+  villages: 4,
   housesPerVillageMin: 9,
   housesPerVillageMax: 13,
   windmills: 2,
-  pineTrees: 920,
-  palmTrees: 85,
-  bushes: 180,
-  rocks: 100,
-  balloons: 6,
-  planetoids: 42,
+  pineTrees: 2400,
+  palmTrees: 110,
+  bushes: 260,
+  rocks: 110,
+  balloons: 10,
+  planetoids: 36,
 } as const;

@@ -7,13 +7,47 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#2794b8" />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%232c8ec9'/><path d='M3 9c2-3 4-4 7-2s3 3 2 5H4z' fill='%236db84b'/></svg>" />
-    <title>Larpathon • World &amp; Size Ratios</title>
+    <meta name="theme-color" content="#1e1b4b" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DynaPuff:wght@600;700&family=Lora:ital,wght@0,500;0,600;1,400&family=Nunito:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%232c8ec9'/><path d='M3 9c2-3 4-4 7-2s3 3 2 5H4z' fill='%236db84b'/></svg>"
+    />
+    <title>Clear Sky</title>
   </head>
   <body>
+    <div id="sky-backdrop" aria-hidden="true">
+      <div class="sky-day"></div>
+      <div class="sky-dawn"></div>
+      <div class="sunray sunray-a"></div>
+      <div class="sunray sunray-b"></div>
+      <div class="sunray sunray-c"></div>
+      <div class="sunray sunray-d"></div>
+      <div class="sunray sunray-e"></div>
+      <div class="sky-wisp wisp-a"></div>
+      <div class="sky-wisp wisp-b"></div>
+      <div class="sky-sunset"></div>
+      <div class="sunset-ray sunset-ray-l"></div>
+      <div class="sunset-ray sunset-ray-r"></div>
+      <div class="sunset-ray sunset-ray-warm"></div>
+      <div class="nebula"></div>
+      <div class="aurora aurora-l1"></div>
+      <div class="aurora aurora-l2"></div>
+      <div class="aurora aurora-l3"></div>
+      <div class="aurora aurora-r1"></div>
+      <div class="aurora aurora-r2"></div>
+      <div class="aurora aurora-r3"></div>
+      <div class="stars" id="star-layer"></div>
+    </div>
+    <div id="rain-layer" aria-hidden="true"></div>
     <canvas id="game-canvas" aria-label="3D game viewport"></canvas>
-    <div id="hud-root"></div>
+    <div id="title-root"></div>
+    <div id="hud-root" class="is-hidden"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

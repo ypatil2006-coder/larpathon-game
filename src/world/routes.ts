@@ -23,6 +23,8 @@ export interface RouteCheckpoint {
 
 export interface CheckpointRoute {
   routeSeed: number;
+  start: RouteCheckpoint;
+  finish: RouteCheckpoint;
   rings: RouteCheckpoint[];
   lanterns: RouteCheckpoint[];
   wisps: RouteCheckpoint[];
@@ -57,14 +59,36 @@ export function generateCheckpointRoute(world: WorldData, routeSeed: number): Ch
   const rng = createRng(routeSeed * 31337 + 509);
   let nextId = 1;
 
-  // 1. Biplane sky ring chain (6 rings curving forward right from spawn)
+  // 1. Biplane race: START gate offset from auto cruise, six wind spirals, FINISH gate
   const rings: RouteCheckpoint[] = [];
-  let rState = tangentFrame(world.biplaneDir, world.biplaneForward);
-  const firstRingStep = 0.16;
-  rState = tangentFrame(
-    stepAlongCurve(rState.up, rState.forward, firstRingStep, (rng() - 0.5) * 0.25).up,
-    rState.forward,
+  const spawnFrame = tangentFrame(world.biplaneDir, world.biplaneForward);
+  const startDir = normalize(
+    add(
+      add(
+        scale(spawnFrame.up, Math.cos(0.32) * Math.cos(0.11)),
+        scale(spawnFrame.forward, Math.sin(0.32) * Math.cos(0.11)),
+      ),
+      scale(spawnFrame.right, Math.sin(0.11)),
+    ),
   );
+  const startFrame = tangentFrame(startDir, world.biplaneForward);
+  const raceAltitude = SIZES.biplaneAltitude + 0.5;
+  let rState: { up: Vec3; forward: Vec3 } = startFrame;
+  const firstRingStep = 0.16;
+  rState = stepAlongCurve(rState.up, rState.forward, firstRingStep, (rng() - 0.5) * 0.18);
+  // Aim the START gate's forward axis at the first checkpoint rather than the cruise heading.
+  const startAim = tangentFrame(
+    startFrame.up,
+    normalize(add(rState.up, scale(startFrame.up, -1))),
+  );
+  const start: RouteCheckpoint = {
+    id: -1,
+    kind: 'ring',
+    order: 0,
+    dir: startFrame.up,
+    forward: startAim.forward,
+    altitude: raceAltitude,
+  };
   for (let i = 0; i < 6; i++) {
     rings.push({
       id: nextId++,
@@ -74,11 +98,23 @@ export function generateCheckpointRoute(world: WorldData, routeSeed: number): Ch
       forward: rState.forward,
       altitude: SIZES.biplaneAltitude + 0.5 + Math.sin(i * 1.1) * 0.75,
     });
-    const step = GUIDE_STEP_MIN_RAD + rng() * (GUIDE_STEP_MAX_RAD - GUIDE_STEP_MIN_RAD);
-    const turn = (rng() - 0.5) * 0.65;
-    const moved = stepAlongCurve(rState.up, rState.forward, step, turn);
-    rState = tangentFrame(moved.up, moved.forward);
+    if (i < 5) {
+      const step = GUIDE_STEP_MIN_RAD + rng() * (GUIDE_STEP_MAX_RAD - GUIDE_STEP_MIN_RAD);
+      const turn = (rng() - 0.5) * 0.65;
+      const moved = stepAlongCurve(rState.up, rState.forward, step, turn);
+      rState = tangentFrame(moved.up, moved.forward);
+    }
   }
+  const finishMoved = stepAlongCurve(rState.up, rState.forward, 0.16, 0);
+  const finishFrame = tangentFrame(finishMoved.up, finishMoved.forward);
+  const finish: RouteCheckpoint = {
+    id: -2,
+    kind: 'ring',
+    order: 7,
+    dir: finishFrame.up,
+    forward: finishFrame.forward,
+    altitude: raceAltitude,
+  };
 
   // 2. Boat ocean lantern chain (5 lanterns staying over water & close enough to guide)
   const lanterns: RouteCheckpoint[] = [];
@@ -126,7 +162,7 @@ export function generateCheckpointRoute(world: WorldData, routeSeed: number): Ch
     });
   }
 
-  return { routeSeed, rings, lanterns, wisps };
+  return { routeSeed, start, finish, rings, lanterns, wisps };
 }
 
 export function maxChainGap(points: RouteCheckpoint[]): number {

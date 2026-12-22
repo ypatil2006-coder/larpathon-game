@@ -4,16 +4,15 @@ Generate stylized low-poly hero vehicles in Blender 5.3.1 for Larpathon.
 Exports:
   - assets-src/blender/biplane.blend / .fbx  -> public/models/biplane.glb
   - assets-src/blender/boat.blend    / .fbx  -> public/models/boat.glb
-  - assets-src/blender/carpet.blend  / .fbx  -> public/models/carpet.glb
-  - artifacts/blender/{biplane,boat,carpet}_preview.png
+  - artifacts/blender/{biplane,boat}_preview.png
 
 Scale (matches src/world/ratios.ts at GLOBE_RADIUS = 60, Three.js +Y up, +Z forward):
   - biplane: wingspan = 2.10, forward = +Z
   - boat:    length   = 1.74, waterline at Y = 0, forward = +Z
-  - carpet:  length   = 1.62, deck at Y = 0, forward = +Z
 
 Run:
   blender --background --python assets-src/blender/generate_vehicles.py
+  blender --background --python assets-src/blender/build_carpet.py  # separate woven carpet
 """
 
 from __future__ import annotations
@@ -113,8 +112,8 @@ def build_biplane() -> None:
     """
     reset_scene()
     cream = make_mat("Plane_Cream", (0.95, 0.91, 0.78), roughness=0.52)
-    mint = make_mat("Plane_Mint", (0.22, 0.80, 0.58), roughness=0.42)
-    coral = make_mat("Plane_Coral", (0.95, 0.36, 0.28), roughness=0.42)
+    vermilion = make_mat("Plane_Vermilion", (0.87, 0.048, 0.013), roughness=0.42)
+    coral = make_mat("Plane_Ochre", (1.0, 0.48, 0.045), roughness=0.42)
     wood = make_mat("Plane_Wood", (0.45, 0.27, 0.14), roughness=0.78)
     metal = make_mat("Plane_Metal", (0.76, 0.78, 0.82), roughness=0.28, metallic=1.0)
     rubber = make_mat("Plane_Tire", (0.08, 0.08, 0.10), roughness=0.88)
@@ -122,17 +121,24 @@ def build_biplane() -> None:
     scarf = make_mat("Plane_Scarf", (0.18, 0.85, 0.92), roughness=0.65, emission=0.45)
 
     # Tapered fuselage (wide rounded nose -> slim tail)
-    add_cone("Fuselage_Front", 0.19, 0.21, 0.74, (0.0, -0.10, 0.0), mint, verts=12, rot=(math.pi / 2, 0.0, 0.0))
-    add_cone("Fuselage_Tail", 0.085, 0.19, 0.78, (0.0, 0.58, 0.02), mint, verts=12, rot=(math.pi / 2, 0.0, 0.0))
+    add_cone("Fuselage_Front", 0.19, 0.21, 0.74, (0.0, -0.10, 0.0), vermilion, verts=12, rot=(math.pi / 2, 0.0, 0.0))
+    add_cone("Fuselage_Tail", 0.085, 0.19, 0.78, (0.0, 0.58, 0.02), vermilion, verts=12, rot=(math.pi / 2, 0.0, 0.0))
     # Coral engine cowl nose ring
     add_cone("Engine_Cowl", 0.175, 0.20, 0.22, (0.0, -0.52, 0.0), coral, verts=14, rot=(math.pi / 2, 0.0, 0.0))
     add_cyl("Spinner", 0.075, 0.12, (0.0, -0.66, 0.0), metal, verts=12, rot=(math.pi / 2, 0.0, 0.0))
 
     # Top wing (exact wingspan 2.10) + leading accent trim
-    add_box("Wing_Top", (2.10, 0.34, 0.055), (0.0, -0.14, 0.29), cream, bevel=0.022)
+    add_box("Wing_Top", (2.10, 0.34, 0.055), (0.0, -0.14, 0.29), vermilion, bevel=0.022)
     add_box("Wing_Top_Stripe", (2.11, 0.08, 0.06), (0.0, -0.24, 0.29), coral, bevel=0.01)
     # Bottom wing (slightly narrower, overlapping fuselage cleanly)
-    add_box("Wing_Bottom", (1.66, 0.30, 0.05), (0.0, -0.10, -0.09), cream, bevel=0.02)
+    add_box("Wing_Bottom", (1.66, 0.30, 0.05), (0.0, -0.10, -0.09), vermilion, bevel=0.02)
+    # Contrasting tips and postal roundels on the upper wing.
+    for side in (-1, 1):
+        add_box("TipBand", (0.07, 0.338, 0.058), (side * 0.96, -0.14, 0.29), cream, bevel=0.004)
+        add_box("LowerBand", (0.07, 0.294, 0.053), (side * 0.74, -0.10, -0.09), cream, bevel=0.004)
+        for radius, z, paint in [(0.109, 0.317, cream), (0.067, 0.321, vermilion), (0.032, 0.325, coral)]:
+            add_cyl("Roundel", radius, 0.006, (side * 0.76, -0.105, z), paint, verts=20, bevel=0)
+        add_box("Chevron", (0.07, 0.263, 0.058), (side * 0.39, -0.102, 0.29), cream, bevel=0.003, rot=(0, 0, side * 0.38))
 
     # Wing struts (4 outer + 2 cabane center struts, deeply overlapping)
     for sx in (-0.64, 0.64):
@@ -142,16 +148,24 @@ def build_biplane() -> None:
         add_cyl(f"Cabane_{sx}", 0.015, 0.24, (sx, -0.12, 0.15), wood, verts=6, bevel=0.0)
 
     # Tailplane & vertical fin
-    add_box("Tail_H", (0.76, 0.22, 0.042), (0.0, 0.84, 0.06), cream, bevel=0.014)
+    add_box("Tail_H", (0.76, 0.22, 0.042), (0.0, 0.84, 0.06), vermilion, bevel=0.014)
     add_box("Tail_H_Trim", (0.76, 0.06, 0.046), (0.0, 0.91, 0.06), coral, bevel=0.008)
     add_box("Tail_V", (0.045, 0.24, 0.34), (0.0, 0.84, 0.21), cream, bevel=0.014)
     add_box("Tail_V_Trim", (0.05, 0.07, 0.34), (0.0, 0.92, 0.21), coral, bevel=0.008)
+    for z in (0.175, 0.30):
+        add_box("RudderStripe", (0.049, 0.168, 0.051), (0, 0.807, z), vermilion, bevel=0.004)
+    for side in (-1, 1):
+        add_box("StabilizerBand", (0.055, 0.21, 0.045), (0.29 * side, 0.84, 0.06), cream, bevel=0.004)
 
     # Cockpit windshield + pilot head + scarf
     add_box("Windshield", (0.20, 0.04, 0.12), (0.0, 0.04, 0.22), glass, bevel=0.008, rot=(-0.45, 0.0, 0.0))
     add_sphere("Pilot_Head", 0.095, (0.0, 0.18, 0.22), wood, segs=10, rings=8)
     add_sphere("Pilot_Goggles", 0.068, (0.0, 0.12, 0.24), metal, scale=(1.2, 0.55, 0.45), segs=10, rings=6)
     add_box("Pilot_Scarf", (0.085, 0.44, 0.025), (0.03, 0.41, 0.21), scarf, bevel=0.008, rot=(0.08, 0.0, -0.14))
+    add_sphere("LeatherHelmet", 0.101, (0.0, 0.18, 0.254), rubber, scale=(1.0, 1.0, 0.78))
+    for side in (-1, 1):
+        add_sphere("EarPad", 0.046, (side * 0.092, 0.179, 0.241), wood, scale=(0.48, 1, 1))
+    add_box("ScarfTail", (0.053, 0.35, 0.018), (-0.045, 0.35, 0.22), scarf, bevel=0.007, rot=(0.18, 0, 0.25))
 
     # Landing gear struts + rubber tires + axle
     add_cyl("Gear_Axle", 0.016, 0.56, (0.0, -0.22, -0.32), metal, verts=8, rot=(0.0, math.pi / 2, 0.0), bevel=0.0)
@@ -174,14 +188,16 @@ def build_biplane() -> None:
 
 
 def build_boat() -> None:
-    """Fishing boat: length 1.74 along forward (-Y in Blender -> +Z in Three.js), waterline Z = 0."""
+    """Teal fishing trawler: length 1.74 along forward (-Y in Blender -> +Z in Three.js), waterline Z = 0."""
     reset_scene()
-    hull_red = make_mat("Boat_HullRed", (0.76, 0.21, 0.16), roughness=0.58)
-    cream = make_mat("Boat_White", (0.95, 0.94, 0.90), roughness=0.52)
-    wood = make_mat("Boat_Wood", (0.52, 0.34, 0.18), roughness=0.80)
-    roof_blue = make_mat("Boat_RoofBlue", (0.18, 0.50, 0.74), roughness=0.45)
+    teal = make_mat("Boat_HullTeal", (0.05, 0.42, 0.46), roughness=0.58)
+    cream = make_mat("Boat_Cream", (0.95, 0.90, 0.76), roughness=0.52)
+    wood = make_mat("Boat_Timber", (0.52, 0.34, 0.18), roughness=0.80)
+    copper = make_mat("Boat_Copper", (0.72, 0.35, 0.16), roughness=0.35, metallic=1.0)
     window = make_mat("Boat_Window", (0.16, 0.26, 0.36), roughness=0.18)
     metal = make_mat("Boat_Metal", (0.78, 0.72, 0.42), roughness=0.32, metallic=1.0)
+    rope = make_mat("Boat_Rope", (0.80, 0.68, 0.46), roughness=0.85)
+    ring_red = make_mat("Boat_LifeRing", (0.92, 0.25, 0.18), roughness=0.55)
     lantern_glow = make_mat("Boat_Lantern", (1.0, 0.88, 0.46), roughness=0.25, emission=2.2)
 
     # Sculpted curved hull with bmesh for a proper boat silhouette (pointed bow at -Y, rounded stern at +Y)
@@ -217,17 +233,29 @@ def build_boat() -> None:
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(mesh)
     bm.free()
-    obj.data.materials.append(hull_red)
+    obj.data.materials.append(teal)
     finalize_mesh(obj, bevel_width=0.018)
 
-    # White gunwale rim / trim strip tucked cleanly along the straight hull waist
+    # Cream gunwale trim + timber plank deck
     add_box("Trim_Left", (0.055, 0.98, 0.055), (-0.40, 0.08, 0.22), cream, bevel=0.01)
     add_box("Trim_Right", (0.055, 0.98, 0.055), (0.40, 0.08, 0.22), cream, bevel=0.01)
     add_box("Deck_Wood", (0.64, 1.12, 0.045), (0.0, 0.14, 0.20), wood, bevel=0.01)
+    for sy in (-0.34, -0.20, -0.06, 0.54, 0.64):
+        add_box(f"Deck_Plank_{sy}", (0.60, 0.10, 0.022), (0.0, sy, 0.235), wood, bevel=0.005)
 
-    # Cozy wheelhouse cabin
+    # Cream bow railing following the hull edge
+    for sx in (-1.0, 1.0):
+        for bx, by in ((0.38, -0.34), (0.34, -0.55), (0.16, -0.74)):
+            add_cyl(f"Rail_Post_{sx}_{by}", 0.013, 0.30, (sx * bx, by, 0.37), cream, verts=6, bevel=0.0)
+        add_box(f"Rail_BowA_{sx}", (0.022, 0.24, 0.022), (sx * 0.36, -0.445, 0.51), cream, bevel=0.004, rot=(0.0, 0.0, -sx * 0.19))
+        add_box(f"Rail_BowB_{sx}", (0.022, 0.28, 0.022), (sx * 0.25, -0.645, 0.50), cream, bevel=0.004, rot=(0.0, 0.0, -sx * 0.76))
+
+    # Cozy wheelhouse cabin with copper roof and chimney
     add_box("Cabin_Base", (0.50, 0.48, 0.42), (0.0, 0.22, 0.39), cream, bevel=0.018)
-    add_box("Cabin_Roof", (0.58, 0.56, 0.075), (0.0, 0.22, 0.62), roof_blue, bevel=0.02)
+    add_box("Cabin_TrimBand", (0.52, 0.50, 0.035), (0.0, 0.22, 0.595), cream, bevel=0.008)
+    add_box("Cabin_Roof", (0.58, 0.56, 0.075), (0.0, 0.22, 0.62), copper, bevel=0.02)
+    add_box("Cabin_RoofRidge", (0.10, 0.60, 0.035), (0.0, 0.22, 0.675), copper, bevel=0.012)
+    add_box("Cabin_Chimney", (0.075, 0.075, 0.20), (0.16, 0.34, 0.71), copper, bevel=0.01)
     add_box("Window_Front", (0.34, 0.05, 0.16), (0.0, -0.02, 0.44), window, bevel=0.008)
     add_box("Window_Left", (0.05, 0.24, 0.15), (-0.25, 0.22, 0.44), window, bevel=0.008)
     add_box("Window_Right", (0.05, 0.24, 0.15), (0.25, 0.22, 0.44), window, bevel=0.008)
@@ -241,12 +269,23 @@ def build_boat() -> None:
 
     # Angled fishing rod peeking forward off starboard bow (clear of lantern)
     add_cyl("Fishing_Rod", 0.014, 0.92, (0.30, -0.58, 0.44), wood, verts=6, rot=(1.02, 0.0, -0.34), bevel=0.0)
-    # Life ring on cabin side
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.10, minor_radius=0.028, location=(0.27, 0.30, 0.30), rotation=(0.0, math.pi / 2, 0.0))
-    ring = bpy.context.active_object
-    ring.name = "LifeRing"
-    ring.data.materials.append(hull_red)
-    finalize_mesh(ring, bevel_width=0.0)
+    # Cream stern rail, life rings visible astern, and mooring rope coils on plank deck
+    for sx in (-0.30, 0.30):
+        add_cyl(f"Rail_SternPost_{sx}", 0.013, 0.30, (sx, 0.80, 0.35), cream, verts=6, bevel=0.0)
+    add_cyl("Rail_SternTop", 0.016, 0.60, (0.0, 0.80, 0.49), cream, verts=6, rot=(0.0, math.pi / 2, 0.0), bevel=0.0)
+    for sx in (-0.20, 0.20):
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.085, minor_radius=0.024, location=(sx, 0.78, 0.37), rotation=(math.pi / 2, 0.0, 0.0))
+        ring = bpy.context.active_object
+        ring.name = f"LifeRing_{'Port' if sx < 0 else 'Stbd'}"
+        ring.data.materials.append(ring_red)
+        finalize_mesh(ring, bevel_width=0.0)
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.072, minor_radius=0.018, location=(sx, 0.58, 0.260))
+        coil = bpy.context.active_object
+        coil.name = f"Mooring_Rope_{'Port' if sx < 0 else 'Stbd'}"
+        coil.data.materials.append(rope)
+        finalize_mesh(coil, bevel_width=0.0)
+        add_cyl(f"Mooring_Cleat_{sx}", 0.022, 0.09, (sx, 0.72, 0.25), metal, verts=8, bevel=0.004)
+        add_cyl(f"Mooring_Line_{sx}", 0.014, 0.12, (sx, 0.68, 0.244), rope, verts=6, rot=(math.pi / 2, 0.0, 0.0), bevel=0.0)
 
     export_vehicle("boat")
 
@@ -353,5 +392,4 @@ def export_vehicle(name: str) -> None:
 if __name__ == "__main__":
     build_biplane()
     build_boat()
-    build_carpet()
-    print("ALL 3 VEHICLES GENERATED")
+    print("BIPLANE + BOAT GENERATED (carpet via build_carpet.py)")
