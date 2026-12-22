@@ -1,0 +1,29 @@
+# Dependencies & build
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Local AI skill pack (keep out of public game repo)
+skills/
+
+# Local captures / QA outputs
+artifacts/
+tmp/
+
+# Blender backups & raw scratch
+assets-src/**/*.blend1
+assets-src/**/*.blend2
+*.bak
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
+.vscode/*
+!.vscode/extensions.json
