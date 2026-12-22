@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadGlb } from '../assets/loader.ts';
 import { angularDistance, tangentFrame, type Vec3 } from '../core/sphere.ts';
 import { GLOBE_RADIUS, RATIOS, SIZES } from './ratios.ts';
 import { sampleSurfaceRadius, type WorldData } from './terrain.ts';
@@ -10,6 +11,9 @@ export interface BuiltWorld {
   balloons: Array<{ group: THREE.Group; baseDir: THREE.Vector3; baseRadius: number; phase: number }>;
   planetoids: Array<{ mesh: THREE.Object3D; spinSpeed: number }>;
   lighthouseBeam: THREE.Object3D;
+  propeller: THREE.Object3D | null;
+  modelsReady: Promise<boolean>;
+  isModelsLoaded(): boolean;
   dispose(): void;
 }
 
@@ -90,12 +94,12 @@ function buildTerrainMesh(data: WorldData): THREE.Mesh {
 }
 
 function buildOceanMesh(): THREE.Mesh {
-  // Plain smooth ocean sphere — NO custom caustic/foam shaders yet.
+  // Plain smooth ocean sphere — matte softness prevents harsh blown-out glare (no custom shaders yet)
   const geo = new THREE.SphereGeometry(GLOBE_RADIUS, 72, 48);
   const mat = new THREE.MeshStandardMaterial({
-    color: '#2889c7',
-    roughness: 0.36,
-    metalness: 0.04,
+    color: '#2b8fc9',
+    roughness: 0.72,
+    metalness: 0.02,
     flatShading: false,
   });
   const mesh = new THREE.Mesh(geo, mat);
@@ -114,13 +118,20 @@ function buildPines(data: WorldData): THREE.Group {
   const trunkMat = new THREE.MeshStandardMaterial({ color: '#6e4e35', roughness: 0.92, flatShading: true });
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, count);
 
-  // Teardrop/conical crown matching reference silhouette
-  const crownGeo = new THREE.ConeGeometry(0.36, 1.0, 6);
-  crownGeo.translate(0, 0.62, 0);
-  const crownMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85, flatShading: true });
+  // Plump teardrop/rounded pine crown matching lush hillside silhouette
+  const profile = [
+    new THREE.Vector2(0.0, 0.22),
+    new THREE.Vector2(0.36, 0.28),
+    new THREE.Vector2(0.46, 0.48),
+    new THREE.Vector2(0.38, 0.74),
+    new THREE.Vector2(0.20, 0.96),
+    new THREE.Vector2(0.0, 1.12),
+  ];
+  const crownGeo = new THREE.LatheGeometry(profile, 7);
+  const crownMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.88, flatShading: true });
   const crowns = new THREE.InstancedMesh(crownGeo, crownMat, count);
 
-  const palette = [new THREE.Color('#3b7f36'), new THREE.Color('#5a9c3e'), new THREE.Color('#88ad38')];
+  const palette = [new THREE.Color('#2f8236'), new THREE.Color('#56a33e'), new THREE.Color('#8cb534')];
   const dummy = new THREE.Object3D();
 
   for (let i = 0; i < count; i++) {
@@ -445,15 +456,15 @@ function buildPlanetoids(data: WorldData): BuiltWorld['planetoids'] {
 
   for (const p of data.planetoids) {
     const holder = new THREE.Group();
-    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(p.radius, 1), waterMat);
+    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(p.radius, 2), waterMat);
     holder.add(core);
 
-    const cap = new THREE.Mesh(new THREE.IcosahedronGeometry(p.radius * 0.72, 1), landMat);
-    cap.position.set(p.radius * 0.28, p.radius * 0.4, 0);
+    const cap = new THREE.Mesh(new THREE.IcosahedronGeometry(p.radius * 0.74, 2), landMat);
+    cap.position.set(p.radius * 0.26, p.radius * 0.36, 0);
     holder.add(cap);
 
-    const cap2 = new THREE.Mesh(new THREE.IcosahedronGeometry(p.radius * 0.55, 0), landMat);
-    cap2.position.set(-p.radius * 0.32, -p.radius * 0.28, p.radius * 0.25);
+    const cap2 = new THREE.Mesh(new THREE.IcosahedronGeometry(p.radius * 0.56, 1), landMat);
+    cap2.position.set(-p.radius * 0.3, -p.radius * 0.25, p.radius * 0.24);
     holder.add(cap2);
 
     orientOnSphere(holder, p.dir, GLOBE_RADIUS + p.altitude);
@@ -481,59 +492,54 @@ function buildSkyRings(data: WorldData): THREE.Group {
   return group;
 }
 
-function buildScaleVehicles(data: WorldData): THREE.Group {
+function buildScaleVehicles(data: WorldData): {
+  group: THREE.Group;
+  setPropeller: (cb: (p: THREE.Object3D | null) => void) => void;
+  modelsReady: Promise<boolean>;
+} {
   const g = new THREE.Group();
 
-  // 1. Biplane silhouette at exact cruising altitude & wingspan ratio
-  const plane = new THREE.Group();
-  const cream = new THREE.MeshStandardMaterial({ color: '#fff3de', roughness: 0.6, flatShading: true });
-  const coral = new THREE.MeshStandardMaterial({ color: '#ff6f59', roughness: 0.5, flatShading: true });
-  const ws = SIZES.biplaneWingspan;
-  const fuse = new THREE.Mesh(new THREE.BoxGeometry(ws * 0.2, ws * 0.18, ws * 0.72), cream);
-  const topW = new THREE.Mesh(new THREE.BoxGeometry(ws, ws * 0.04, ws * 0.24), cream);
-  topW.position.y = ws * 0.16;
-  const botW = new THREE.Mesh(new THREE.BoxGeometry(ws * 0.8, ws * 0.035, ws * 0.2), cream);
-  botW.position.y = -ws * 0.06;
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(ws * 0.22, ws * 0.2, ws * 0.14), coral);
-  nose.position.z = ws * 0.36;
-  plane.add(fuse, topW, botW, nose);
-  orientOnSphere(plane, data.biplaneDir, GLOBE_RADIUS + SIZES.biplaneAltitude, 0.3);
-  g.add(plane);
+  const planeAnchor = new THREE.Group();
+  orientOnSphere(planeAnchor, data.biplaneDir, GLOBE_RADIUS + SIZES.biplaneAltitude, 0.3);
+  g.add(planeAnchor);
 
-  // 2. Boat silhouette right on the waterline
-  const boat = new THREE.Group();
-  const bl = SIZES.boatLength;
-  const hull = new THREE.Mesh(
-    new THREE.BoxGeometry(bl * 0.5, bl * 0.2, bl),
-    new THREE.MeshStandardMaterial({ color: '#c44536', roughness: 0.75, flatShading: true }),
-  );
-  hull.position.y = bl * 0.1;
-  const cabin = new THREE.Mesh(
-    new THREE.BoxGeometry(bl * 0.34, bl * 0.26, bl * 0.36),
-    new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.65, flatShading: true }),
-  );
-  cabin.position.set(0, bl * 0.32, -bl * 0.12);
-  boat.add(hull, cabin);
-  orientOnSphere(boat, data.boatDir, GLOBE_RADIUS + SIZES.boatAltitude, 0.5);
-  g.add(boat);
+  const boatAnchor = new THREE.Group();
+  orientOnSphere(boatAnchor, data.boatDir, GLOBE_RADIUS + SIZES.boatAltitude, 0.5);
+  g.add(boatAnchor);
 
-  // 3. Carpet silhouette at exact high-altitude ratio
-  const carpet = new THREE.Group();
-  const cl = SIZES.carpetLength;
-  const pad = new THREE.Mesh(
-    new THREE.BoxGeometry(cl * 0.66, cl * 0.06, cl),
-    new THREE.MeshStandardMaterial({ color: '#7e57c2', roughness: 0.7, flatShading: true }),
-  );
-  const trim = new THREE.Mesh(
-    new THREE.BoxGeometry(cl * 0.72, cl * 0.04, cl * 1.06),
-    new THREE.MeshStandardMaterial({ color: '#ffd166', roughness: 0.6, flatShading: true }),
-  );
-  trim.position.y = -cl * 0.02;
-  carpet.add(pad, trim);
-  orientOnSphere(carpet, data.carpetDir, GLOBE_RADIUS + SIZES.carpetAltitude, 0.1);
-  g.add(carpet);
+  const carpetAnchor = new THREE.Group();
+  orientOnSphere(carpetAnchor, data.carpetDir, GLOBE_RADIUS + SIZES.carpetAltitude, 0.1);
+  g.add(carpetAnchor);
 
-  return g;
+  let notifyProp: (p: THREE.Object3D | null) => void = () => {};
+
+  const modelsReady = Promise.all([
+    loadGlb('./models/biplane.glb'),
+    loadGlb('./models/boat.glb'),
+    loadGlb('./models/carpet.glb'),
+  ])
+    .then(([planeGltf, boatGltf, carpetGltf]) => {
+      const planeScene = planeGltf.scene.clone(true);
+      const prop = planeScene.getObjectByName('Propeller') ?? null;
+      notifyProp(prop);
+      planeAnchor.add(planeScene);
+
+      boatAnchor.add(boatGltf.scene.clone(true));
+      carpetAnchor.add(carpetGltf.scene.clone(true));
+      return true;
+    })
+    .catch((err) => {
+      console.error('Failed to load vehicle GLB:', err);
+      return false;
+    });
+
+  return {
+    group: g,
+    setPropeller: (cb) => {
+      notifyProp = cb;
+    },
+    modelsReady,
+  };
 }
 
 function buildMoon(): THREE.Mesh {
@@ -563,6 +569,27 @@ export function buildWorldMeshes(data: WorldData): BuiltWorld {
   const vehicles = buildScaleVehicles(data);
   const moon = buildMoon();
 
+  // Simple stylized smoke puff spheres above the volcano crater (no shaders)
+  const volcanoPuffs = new THREE.Group();
+  const puffMat = new THREE.MeshStandardMaterial({ color: '#f7d86c', roughness: 0.78, flatShading: true });
+  const vBase = sampleSurfaceRadius(data.volcanoDir, data.noiseOffsets, data.seaLevelThreshold, data.volcanoDir);
+  for (let i = 0; i < 6; i++) {
+    const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45 + (i % 3) * 0.28, 1), puffMat);
+    puff.position.set((i % 2 === 0 ? 1 : -1) * (0.2 + i * 0.12), i * 1.15 + 0.6, (i % 3 - 1) * 0.28);
+    volcanoPuffs.add(puff);
+  }
+  orientOnSphere(volcanoPuffs, data.volcanoDir, vBase + 0.4);
+
+  let propeller: THREE.Object3D | null = null;
+  let loaded = false;
+  vehicles.setPropeller((p) => {
+    propeller = p;
+  });
+  const modelsReady = vehicles.modelsReady.then((ok) => {
+    loaded = ok;
+    return ok;
+  });
+
   root.add(
     terrain,
     ocean,
@@ -576,7 +603,8 @@ export function buildWorldMeshes(data: WorldData): BuiltWorld {
     pyramid,
     courtyard,
     skyRings,
-    vehicles,
+    vehicles.group,
+    volcanoPuffs,
     moon,
   );
   for (const b of balloons) root.add(b.group);
@@ -592,6 +620,11 @@ export function buildWorldMeshes(data: WorldData): BuiltWorld {
     balloons,
     planetoids,
     lighthouseBeam: lighthouse.beam,
+    get propeller() {
+      return propeller;
+    },
+    modelsReady,
+    isModelsLoaded: () => loaded,
     dispose() {
       root.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {

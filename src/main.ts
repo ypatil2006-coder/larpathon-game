@@ -29,6 +29,7 @@ const hud = createHud(hudRoot, {
     world.loadSeed(s);
   },
   getStats: () => world.getStats(),
+  isModelsLoaded: () => world.isModelsLoaded(),
 };
 
 window.addEventListener('resize', world.resize);

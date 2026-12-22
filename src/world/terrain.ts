@@ -84,16 +84,15 @@ export function sampleRawElevation(dir: Vec3, offsets: [number, number, number, 
   return continents + hills;
 }
 
-/** Volcano shaping: broad concave cone with flat summit crater rim. */
+/** Volcano shaping: dramatic low-poly cone with crisp flat crater rim. */
 export function sampleVolcanoBoost(dir: Vec3, volcanoDir: Vec3): number {
   const ang = angularDistance(dir, volcanoDir);
   if (ang >= RATIOS.volcanoRadiusAngle) return 0;
   const t = 1 - ang / RATIOS.volcanoRadiusAngle;
-  // Smooth skirt rising to crater rim
-  let cone = Math.pow(t, 1.55) * SIZES.volcanoHeight;
-  if (ang < RATIOS.volcanoCraterAngle) {
-    const inner = 1 - ang / RATIOS.volcanoCraterAngle;
-    cone -= inner * inner * SIZES.volcanoHeight * 0.32;
+  let cone = Math.pow(t, 1.3) * SIZES.volcanoHeight * 1.15;
+  if (ang < RATIOS.volcanoCraterAngle * 1.15) {
+    const inner = 1 - ang / (RATIOS.volcanoCraterAngle * 1.15);
+    cone -= inner * inner * SIZES.volcanoHeight * 0.42;
   }
   return Math.max(0, cone);
 }
@@ -210,7 +209,6 @@ export function generateWorldData(seed: number): WorldData {
     const e = sampleRawElevation(d, noiseOffsets);
     return e > seaLevelThreshold + 0.01 && e < seaLevelThreshold + 0.14;
   };
-  const isDeepOcean = (d: Vec3) => sampleRawElevation(d, noiseOffsets) < seaLevelThreshold - 0.14;
 
   // 1. Place dominant Volcano inland on a solid continent patch
   const volcanoDir = pickDir(
@@ -331,12 +329,12 @@ export function generateWorldData(seed: number): WorldData {
     return true;
   };
 
-  // 8. Clustered conical pine groves (~380 trees)
+  // 8. Dense clustered rounded pine groves (~820 trees)
   const pines: PlacedProp[] = [];
   const groveCenters: Vec3[] = [];
-  for (let g = 0; g < 16; g++) {
+  for (let g = 0; g < 24; g++) {
     groveCenters.push(
-      pickDir(rng, groveCenters, 0.25, (d) => isAboveWater(d) && clearOfLandmarks(d), 120),
+      pickDir(rng, groveCenters, 0.2, (d) => isAboveWater(d) && clearOfLandmarks(d), 120),
     );
   }
   for (let i = 0; i < COUNTS.pineTrees; i++) {
@@ -381,11 +379,12 @@ export function generateWorldData(seed: number): WorldData {
     });
   }
 
-  // 10. Low-poly rocks (~95 along shores, hills, and volcano slopes)
+  // 10. Low-poly rocks (~95 along shores and hills, kept off crater rim edge)
   const rocks: PlacedProp[] = [];
-  for (let i = 0; i < COUNTS.rocks * 3 && rocks.length < COUNTS.rocks; i++) {
+  for (let i = 0; i < COUNTS.rocks * 4 && rocks.length < COUNTS.rocks; i++) {
     const c = randomSphereDir(rng);
     if (!isAboveWater(c)) continue;
+    if (angularDistance(c, volcanoDir) < RATIOS.volcanoCraterAngle * 2.2) continue;
     if (villages.some((v) => angularDistance(c, v.center) < 0.1)) continue;
     rocks.push({
       dir: c,
@@ -439,10 +438,18 @@ export function generateWorldData(seed: number): WorldData {
     });
   }
 
-  // 14. Reference vehicle positions (over scenic spots for instant scale comparison!)
-  const boatDir = pickDir(rng, [volcanoDir], 0.35, (d) => isDeepOcean(d));
-  const biplaneDir = normalize(add(boatDir, scale(tangentDir(boatDir, rng), 0.28)));
-  const carpetDir = normalize(add(villages[0]?.center ?? observatoryDir, scale(tangentDir(observatoryDir, rng), 0.16)));
+  // Place reference boat in a scenic cove near coastlines (not empty mid-ocean)
+  const boatDir = pickDir(
+    rng,
+    [volcanoDir],
+    0.25,
+    (d) => {
+      const e = sampleRawElevation(d, noiseOffsets);
+      return e < seaLevelThreshold - 0.04 && e > seaLevelThreshold - 0.22;
+    },
+  );
+  const biplaneDir = normalize(add(boatDir, scale(tangentDir(boatDir, rng), 0.2)));
+  const carpetDir = normalize(add(villages[0]?.center ?? observatoryDir, scale(tangentDir(observatoryDir, rng), 0.12)));
 
   // Final actual land ratio (including volcano cone)
   let landCount = 0;

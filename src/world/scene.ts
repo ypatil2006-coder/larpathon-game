@@ -94,17 +94,17 @@ export function createWorldScene(canvas: HTMLCanvasElement, initialSeed = 7) {
     };
 
     if (preset === 'biplane') {
-      focusPoint(d.biplaneDir, SIZES.biplaneAltitude, 14, 4.5);
+      focusPoint(d.biplaneDir, SIZES.biplaneAltitude, 11.5, 5.2);
     } else if (preset === 'boat') {
-      focusPoint(d.boatDir, SIZES.boatAltitude + 0.5, 11, 3.8);
+      focusPoint(d.boatDir, SIZES.boatAltitude + 0.4, 9.5, 4.6);
     } else if (preset === 'carpet') {
-      focusPoint(d.carpetDir, SIZES.carpetAltitude, 13, 4.0);
+      focusPoint(d.carpetDir, SIZES.carpetAltitude, 11.0, 5.2);
     } else if (preset === 'village') {
       const v = d.villages[0];
       const r = sampleSurfaceRadius(v.center, d.noiseOffsets, d.seaLevelThreshold, d.volcanoDir);
       focusPoint(v.center, r - GLOBE_RADIUS + 0.8, 16, 7.5);
     } else if (preset === 'volcano') {
-      focusPoint(d.volcanoDir, SIZES.volcanoHeight * 0.75, 28, 12);
+      focusPoint(d.volcanoDir, SIZES.volcanoHeight * 0.78, 28, 11);
     } else if (preset === 'lighthouse') {
       const r = sampleSurfaceRadius(d.lighthouseDir, d.noiseOffsets, d.seaLevelThreshold, d.volcanoDir);
       focusPoint(d.lighthouseDir, r - GLOBE_RADIUS + 2.0, 15, 5.5);
@@ -157,8 +157,12 @@ export function createWorldScene(canvas: HTMLCanvasElement, initialSeed = 7) {
     loadSeed,
     applyCameraPreset,
     getStats,
+    isModelsLoaded: () => built?.isModelsLoaded() ?? false,
     update(dt: number, elapsed: number) {
       if (built) {
+        if (built.propeller) {
+          built.propeller.rotation.z += dt * 18;
+        }
         for (const blades of built.windmillBlades) {
           blades.rotation.z += dt * 0.9;
         }

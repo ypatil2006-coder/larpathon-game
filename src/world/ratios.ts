@@ -45,10 +45,10 @@ export const RATIOS = {
   balloonMaxAlt: 0.21, // ~12.6 units above ocean
 
   // Floating mini-planetoids / sky islets
-  planetoidMinRadius: 0.012, // ~0.72 units
+  planetoidMinRadius: 0.011, // ~0.66 units
   planetoidMaxRadius: 0.036, // ~2.16 units
-  planetoidMinAlt: 0.23, // ~13.8 units above ocean
-  planetoidMaxAlt: 0.56, // ~33.6 units above ocean
+  planetoidMinAlt: 0.19, // ~11.4 units above ocean
+  planetoidMaxAlt: 0.50, // ~30.0 units above ocean
 
   // Sky arches / rings (silhouette scale only for now)
   skyRingRadius: 0.07, // ~4.2 units
@@ -96,10 +96,10 @@ export const COUNTS = {
   housesPerVillageMin: 9,
   housesPerVillageMax: 13,
   windmills: 2,
-  pineTrees: 380,
-  palmTrees: 60,
+  pineTrees: 820,
+  palmTrees: 75,
   rocks: 95,
-  balloons: 5,
-  planetoids: 28,
-  skyRings: 4,
+  balloons: 6,
+  planetoids: 42,
+  skyRings: 5,
 } as const;
