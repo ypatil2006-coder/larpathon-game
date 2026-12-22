@@ -5,28 +5,27 @@ import { createWorldScene, type CameraPreset } from './world/scene.ts';
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const hudRoot = document.getElementById('hud-root') as HTMLElement;
 
-let seed = 7;
-const world = createWorldScene(canvas, seed);
+let routeSeed = 1;
+const world = createWorldScene(canvas, routeSeed);
 
 const hud = createHud(hudRoot, {
   onPreset: (preset: CameraPreset) => {
     world.applyCameraPreset(preset);
   },
-  onNewSeed: () => {
-    seed += 1;
-    world.loadSeed(seed);
+  onNewRoute: () => {
+    routeSeed += 1;
+    world.setRouteSeed(routeSeed);
   },
 });
 
-// Expose read-only QA handle for automated inspection.
 (window as unknown as { __WORLD_INSPECTOR__: unknown }).__WORLD_INSPECTOR__ = {
   setPreset: (p: CameraPreset) => {
     hud.setActivePreset(p);
     world.applyCameraPreset(p);
   },
-  setSeed: (s: number) => {
-    seed = s;
-    world.loadSeed(s);
+  setRouteSeed: (s: number) => {
+    routeSeed = s;
+    world.setRouteSeed(s);
   },
   getStats: () => world.getStats(),
   isModelsLoaded: () => world.isModelsLoaded(),
@@ -35,8 +34,8 @@ const hud = createHud(hudRoot, {
 window.addEventListener('resize', world.resize);
 window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyR') {
-    seed += 1;
-    world.loadSeed(seed);
+    routeSeed += 1;
+    world.setRouteSeed(routeSeed);
   }
 });
 canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
